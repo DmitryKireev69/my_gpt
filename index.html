@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini Chat</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background-color: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .ip-info {
+            background: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .ip-info p {
+            margin: 5px 0;
+            color: #666;
+        }
+
+        .content {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .chat-section {
+            flex: 1;
+            min-width: 300px;
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .history-section {
+            flex: 1;
+            min-width: 300px;
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        h2 {
+            color: #333;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #4a6ee0;
+        }
+
+        .chat-box {
+            height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 10px;
+            margin-bottom: 15px;
+            background: #fafafa;
+        }
+
+        .message {
+            margin-bottom: 10px;
+            padding: 8px 12px;
+            border-radius: 4px;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+
+        .user-message {
+            background-color: #e3f2fd;
+            margin-left: auto;
+            text-align: right;
+        }
+
+        .ai-message {
+            background-color: #f1f1f1;
+        }
+
+        .input-area {
+            display: flex;
+            gap: 10px;
+        }
+
+        textarea {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            resize: vertical;
+            min-height: 60px;
+        }
+
+        button {
+            background-color: #4a6ee0;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background-color: #3a5ed0;
+        }
+
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+
+        .history-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            border: 1px solid #eee;
+            border-radius: 4px;
+            padding: 10px;
+            margin-bottom: 10px;
+            background: #f9f9f9;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .history-item:hover {
+            background-color: #f0f0f0;
+        }
+
+        .history-question {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .history-answer {
+            color: #666;
+            margin-bottom: 5px;
+            font-size: 0.9em;
+        }
+
+        .history-date {
+            font-size: 0.8em;
+            color: #999;
+            text-align: right;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+        }
+
+        .loading {
+            text-align: center;
+            color: #666;
+            padding: 20px;
+        }
+
+        .error {
+            background-color: #ffebee;
+            color: #c62828;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            border: 1px solid #ffcdd2;
+        }
+
+        .debug-info {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            border: 1px solid #c8e6c9;
+            font-size: 0.9em;
+        }
+
+        @media (max-width: 768px) {
+            .content {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Gemini Chat Interface</h1>
+
+        <div class="debug-info" id="debug-info">
+            <strong>Отладочная информация:</strong> Загрузка...
+        </div>
+
+        <div class="ip-info">
+            <p><strong>Ваш IP:</strong> <span id="ip-display">определяется...</span></p>
+            <p><strong>Количество запросов:</strong> <span id="request-count">0</span></p>
+        </div>
+
+        <div class="content">
+            <div class="chat-section">
+                <h2>Чат с Gemini</h2>
+
+                <div id="error-message" class="error" style="display: none;"></div>
+
+                <div class="chat-box" id="chat-box">
+                    <div class="message ai-message">
+                        Привет! Я Gemini AI. Задайте мне вопрос, и я постараюсь на него ответить.
+                    </div>
+                </div>
+
+                <div class="input-area">
+                    <textarea id="message-input" placeholder="Введите ваше сообщение..."></textarea>
+                    <button id="send-button">Отправить</button>
+                </div>
+            </div>
+
+            <div class="history-section">
+                <div class="controls">
+                    <h2>История запросов</h2>
+                    <button id="refresh-button">Обновить</button>
+                </div>
+
+                <div class="history-list" id="history-list">
+                    <div class="loading">Загрузка истории...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Базовый URL вашего FastAPI сервера
+        const API_BASE_URL = 'http://localhost:8000';
+
+        // Получаем элементы DOM
+        const chatBox = document.getElementById('chat-box');
+        const messageInput = document.getElementById('message-input');
+        const sendButton = document.getElementById('send-button');
+        const historyList = document.getElementById('history-list');
+        const refreshButton = document.getElementById('refresh-button');
+        const errorMessage = document.getElementById('error-message');
+        const ipDisplay = document.getElementById('ip-display');
+        const requestCount = document.getElementById('request-count');
+        const debugInfo = document.getElementById('debug-info');
+
+        // Обновляем отладочную информацию
+        function updateDebugInfo(message) {
+            debugInfo.innerHTML = `<strong>Отладочная информация:</strong> ${message}`;
+            console.log(message);
+        }
+
+        // Показываем сообщение об ошибке
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.style.display = 'block';
+            setTimeout(() => {
+                errorMessage.style.display = 'none';
+            }, 5000);
+        }
+
+        // Добавляем сообщение в чат
+        function addMessageToChat(text, isUser = false) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${isUser ? 'user-message' : 'ai-message'}`;
+            messageDiv.textContent = text;
+            chatBox.appendChild(messageDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        // Тестируем соединение с сервером
+        async function testConnection() {
+            try {
+                updateDebugInfo('Тестируем соединение с сервером...');
+                const testResponse = await fetch(`${API_BASE_URL}/requests`, {
+                    method: 'GET',
+                    mode: 'cors',
+                    headers: {
+                        'Accept': 'application/json',
+                    }
+                });
+
+                if (testResponse.ok) {
+                    updateDebugInfo('Соединение с сервером успешно установлено');
+                    return true;
+                } else {
+                    updateDebugInfo(`Сервер ответил с ошибкой: ${testResponse.status}`);
+                    return false;
+                }
+            } catch (error) {
+                updateDebugInfo(`Ошибка соединения: ${error.message}. Проверьте:<br>
+                1. Запущен ли сервер FastAPI (uvicorn main:app --reload)<br>
+                2. Правильный ли порт (по умолчанию 8000)<br>
+                3. Не блокирует ли браузер CORS запросы`);
+                return false;
+            }
+        }
+
+        // Отправляем сообщение на сервер
+        async function sendMessage() {
+            const message = messageInput.value.trim();
+
+            if (!message) {
+                showError('Пожалуйста, введите сообщение');
+                return;
+            }
+
+            // Отключаем кнопку отправки на время обработки
+            sendButton.disabled = true;
+            sendButton.textContent = 'Отправка...';
+
+            // Добавляем сообщение пользователя в чат
+            addMessageToChat(message, true);
+
+            // Очищаем поле ввода
+            messageInput.value = '';
+
+            try {
+                updateDebugInfo('Отправка сообщения на сервер...');
+
+                // Отправляем POST запрос на сервер
+                const response = await fetch(`${API_BASE_URL}/requests`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ message: message })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Ошибка сервера: ${response.status}`);
+                }
+
+                const data = await response.json();
+                updateDebugInfo('Сообщение успешно отправлено и получен ответ');
+
+                // Добавляем ответ от AI в чат
+                addMessageToChat(data.answer, false);
+
+                // Обновляем историю запросов
+                await loadHistory();
+
+            } catch (error) {
+                console.error('Ошибка при отправке сообщения:', error);
+                updateDebugInfo(`Ошибка при отправке: ${error.message}`);
+                showError(`Ошибка при отправке: ${error.message}`);
+
+                // Добавляем сообщение об ошибке в чат
+                addMessageToChat('Извините, произошла ошибка. Попробуйте еще раз.', false);
+            } finally {
+                // Включаем кнопку отправки обратно
+                sendButton.disabled = false;
+                sendButton.textContent = 'Отправить';
+
+                // Возвращаем фокус на поле ввода
+                messageInput.focus();
+            }
+        }
+
+        // Загружаем историю запросов
+        async function loadHistory() {
+            try {
+                updateDebugInfo('Загрузка истории запросов...');
+                const response = await fetch(`${API_BASE_URL}/requests`);
+
+                if (!response.ok) {
+                    throw new Error(`Ошибка сервера: ${response.status} ${response.statusText}`);
+                }
+
+                const requests = await response.json();
+                updateDebugInfo(`Получено ${requests.length} запросов из истории`);
+
+                // Обновляем счетчик запросов
+                requestCount.textContent = requests.length;
+
+                // Очищаем список истории
+                historyList.innerHTML = '';
+
+                if (requests.length === 0) {
+                    historyList.innerHTML = '<div class="loading">История запросов пуста</div>';
+                    return;
+                }
+
+                // Определяем IP из первого запроса
+                if (requests.length > 0 && requests[0].ip_address) {
+                    ipDisplay.textContent = requests[0].ip_address;
+                }
+
+                // Добавляем каждый запрос в историю
+                requests.forEach((request, index) => {
+                    const itemDiv = document.createElement('div');
+                    itemDiv.className = 'history-item';
+
+                    // Форматируем дату (используем id, так как created_at может отсутствовать)
+                    let dateStr = `Запрос #${request.id}`;
+
+                    // Обрезаем длинный текст для отображения
+                    const questionText = request.message || 'Нет вопроса';
+                    const shortQuestion = questionText.length > 100
+                        ? questionText.substring(0, 100) + '...'
+                        : questionText;
+
+                    const shortAnswer = request.answer.length > 150
+                        ? request.answer.substring(0, 150) + '...'
+                        : request.answer;
+
+                    itemDiv.innerHTML = `
+                        <div class="history-question">${shortQuestion}</div>
+                        <div class="history-answer">${shortAnswer}</div>
+                        <div class="history-date">${dateStr}</div>
+                    `;
+
+                    // Добавляем обработчик клика для отображения полного запроса в чате
+                    itemDiv.addEventListener('click', () => {
+                        // Очищаем чат
+                        chatBox.innerHTML = '';
+
+                        // Добавляем приветственное сообщение
+                        addMessageToChat('История запроса:', false);
+
+                        // Добавляем вопрос пользователя
+                        addMessageToChat(questionText, true);
+
+                        // Добавляем ответ AI
+                        addMessageToChat(request.answer, false);
+                    });
+
+                    historyList.appendChild(itemDiv);
+                });
+
+            } catch (error) {
+                console.error('Ошибка при загрузке истории:', error);
+                updateDebugInfo(`Ошибка загрузки: ${error.message}`);
+                showError(`Ошибка загрузки: ${error.message}`);
+
+                // Показываем пример данных для демонстрации, если сервер недоступен
+                historyList.innerHTML = `
+                    <div class="error">
+                        Не удалось загрузить историю: ${error.message}<br>
+                        Убедитесь, что:<br>
+                        1. Сервер FastAPI запущен<br>
+                        2. Вы используете правильный URL<br>
+                        3. CORS настроен правильно
+                    </div>`;
+            }
+        }
+
+        // Обработчики событий
+        sendButton.addEventListener('click', sendMessage);
+
+        messageInput.addEventListener('keypress', (event) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
+        });
+
+        refreshButton.addEventListener('click', loadHistory);
+
+        // Загружаем историю при загрузке страницы
+        document.addEventListener('DOMContentLoaded', async () => {
+            updateDebugInfo('Документ загружен, начинаем инициализацию...');
+
+            // Сначала тестируем соединение
+            const isConnected = await testConnection();
+
+            if (isConnected) {
+                // Если соединение есть, загружаем историю
+                await loadHistory();
+            } else {
+                // Если нет соединения, показываем ошибку
+                historyList.innerHTML = `
+                    <div class="error">
+                        Не удалось подключиться к серверу.<br>
+                        Пожалуйста, убедитесь, что:<br>
+                        1. Сервер FastAPI запущен (команда: uvicorn main:app --reload)<br>
+                        2. Сервер работает на порту 8000<br>
+                        3. В вашем FastAPI коде настроен CORS для этого домена
+                    </div>`;
+            }
+        });
+
+        // Пытаемся получить внешний IP для отображения
+        async function getExternalIp() {
+            try {
+                const response = await fetch('https://api.ipify.org?format=json');
+                const data = await response.json();
+                ipDisplay.textContent = data.ip;
+            } catch (error) {
+                console.log('Не удалось получить внешний IP');
+                ipDisplay.textContent = '127.0.0.1 (локальный)';
+            }
+        }
+
+        // Получаем внешний IP
+        getExternalIp();
+
+        // Для отладки в консоли
+        console.log('API сервер настроен на:', API_BASE_URL);
+        console.log('Готов к работе!');
+
+        // Если CORS все еще проблема, попробуем использовать прокси
+        window.addEventListener('error', function(e) {
+            console.error('Глобальная ошибка:', e.message);
+        });
+    </script>
+</body>
+</html>
